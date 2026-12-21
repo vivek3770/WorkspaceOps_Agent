@@ -101,8 +101,12 @@
     </main>
 
     <script>
-      // Set window.API_BASE_URL in config.js or edit this fallback for staging.
-      const API_BASE = (window.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+      // On staging/production (Vercel), use the same-origin /api rewrite proxy so
+      // HttpOnly SameSite=Lax cookies stay first-party. Locally, hit localhost:8000.
+      const isLocal = ["localhost", "127.0.0.1"].includes(window.location.hostname);
+      const API_BASE = (
+        window.API_BASE_URL || (isLocal ? "http://localhost:8000" : "/api")
+      ).replace(/\/$/, "");
       document.getElementById("api-url-display").textContent = API_BASE;
       document.getElementById("connect-btn").href = `${API_BASE}/auth/google/login`;
       document.getElementById("reconnect-btn").href = `${API_BASE}/auth/google/login`;
