@@ -4,7 +4,18 @@ version = "0.0.1"
 description = "Human-approved Google Workspace Ops Agent built phase by phase."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "alembic>=1.20.1",
+    "cryptography>=51.0.1",
+    "fastapi>=0.168.4",
+    "google-auth>=2.63.7",
+    "httpx>=0.29.0",
+    "psycopg[binary]>=3.3.10",
+    "pydantic-settings>=2.16.4",
+    "requests>=2.34.2",
+    "sqlalchemy>=2.1.10",
+    "uvicorn[standard]>=0.58.0",
+]
 
 [dependency-groups]
 dev = [
@@ -34,4 +45,5 @@ indent-style = "space"
 
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]
+pythonpath = ["."]
 addopts = "-v"

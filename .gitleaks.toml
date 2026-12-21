@@ -1,0 +1,9 @@
+# Keep all built-in gitleaks secret rules enabled, and exclude the local
+# third-party virtualenv so `gitleaks dir .` focuses on our repository files.
+[extend]
+useDefault = true
+
+[allowlist]
+paths = [
+    '''^\.venv/''',
+]
