@@ -1,0 +1,37 @@
+[project]
+name = "workspace-ops-agent"
+version = "0.0.1"
+description = "Human-approved Google Workspace Ops Agent built phase by phase."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pre-commit>=4.2.0",
+    "pytest>=8.4.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = [".venv", "apps/web/node_modules"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest relies on assert statements (S101) and invokes local tools like gitleaks (S603).
+"apps/api/tests/**/*.py" = ["S101", "S603"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+addopts = "-v"

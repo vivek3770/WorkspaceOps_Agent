@@ -1,0 +1,23 @@
+# Pre-commit hooks for Workspace Ops Agent.
+# Uses local repo hooks so linting matches uv.lock exactly and gitleaks runs
+# with the installed binary without requiring Go on Windows.
+repos:
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: gitleaks (secret scan on staged changes)
+        entry: gitleaks git --pre-commit --staged --no-banner --redact
+        language: system
+        pass_filenames: false
+
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check
+        language: system
+        types: [python]
+
+      - id: ruff-format
+        name: ruff format --check
+        entry: uv run ruff format --check
+        language: system
+        types: [python]

@@ -1,0 +1,36 @@
+# Local-only planning and notes (kept on disk, never pushed)
+BLUEPRINT.md
+docs/AI_USAGE.md
+
+# Secrets and environment files
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Next.js (Phase 6+)
+node_modules/
+apps/web/.next/
+apps/web/out/
+
+# Local databases / logs / OS
+*.db
+*.sqlite3
+*.log
+.DS_Store
+Thumbs.db
+
+# Test coverage / reports
+htmlcov/
+.coverage
+coverage.xml
