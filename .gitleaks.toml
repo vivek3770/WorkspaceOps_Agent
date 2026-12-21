@@ -1,9 +1,11 @@
-# Keep all built-in gitleaks secret rules enabled, and exclude the local
-# third-party virtualenv so `gitleaks dir .` focuses on our repository files.
+# Keep all built-in gitleaks secret rules enabled, and exclude local
+# third-party / build artifact folders so `gitleaks dir .` focuses on our code.
 [extend]
 useDefault = true
 
 [allowlist]
 paths = [
     '''^\.venv/''',
+    '''^apps/web/node_modules/''',
+    '''^apps/web/\.next/''',
 ]
