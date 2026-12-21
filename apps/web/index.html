@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Workspace Ops Agent — Staging</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0f19;
+        --surface: #141a29;
+        --accent: #7c6cff;
+        --safe: #2dd4a7;
+        --warn: #ffb547;
+        --danger: #ff5d73;
+        --text: #eef1f8;
+        --muted: #9aa4bf;
+        --border: #252e45;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--text);
+        font-family: Inter, system-ui, -apple-system, sans-serif;
+      }
+      .card {
+        width: min(520px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 32px;
+      }
+      h1 { margin: 0 0 8px; font-size: 1.5rem; letter-spacing: -0.02em; }
+      p { margin: 0 0 20px; color: var(--muted); line-height: 1.5; }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-bottom: 16px;
+        background: #1d2438;
+        color: var(--safe);
+        border: 1px solid var(--border);
+      }
+      .badge.warn { color: var(--warn); }
+      .badge.danger { color: var(--danger); }
+      .row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+      button, a.btn {
+        border: 0;
+        border-radius: 10px;
+        padding: 11px 18px;
+        font-weight: 600;
+        font-size: 0.92rem;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+      }
+      .primary { background: var(--accent); color: #fff; }
+      .secondary { background: #1e263b; color: var(--text); border: 1px solid var(--border); }
+      code {
+        font-family: "JetBrains Mono", ui-monospace, monospace;
+        font-size: 0.85em;
+        color: var(--text);
+      }
+      .meta { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 0.85rem; color: var(--muted); }
+      .hidden { display: none; }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <div id="status-badge" class="badge">Checking connection…</div>
+      <h1>Workspace Ops Agent</h1>
+      <p>
+        Phase 1 staging page. Read, plan, and draft — nothing is sent, written,
+        or booked until you approve the exact arguments.
+      </p>
+
+      <div id="signed-out" class="hidden">
+        <a id="connect-btn" class="btn primary" href="#">Connect Google (test account)</a>
+      </div>
+
+      <div id="signed-in" class="hidden">
+        <p id="user-summary"></p>
+        <div class="row">
+          <a id="reconnect-btn" class="btn primary hidden" href="#">Reconnect Google</a>
+          <button id="signout-btn" class="secondary" type="button">Sign out</button>
+        </div>
+      </div>
+
+      <p id="error-box" class="hidden" style="color: #ff5d73; margin-top: 16px;"></p>
+
+      <div class="meta">
+        API: <code id="api-url-display"></code>
+      </div>
+    </main>
+
+    <script>
+      // Set window.API_BASE_URL in config.js or edit this fallback for staging.
+      const API_BASE = (window.API_BASE_URL || "http://localhost:8000").replace(/\/$/, "");
+      document.getElementById("api-url-display").textContent = API_BASE;
+      document.getElementById("connect-btn").href = `${API_BASE}/auth/google/login`;
+      document.getElementById("reconnect-btn").href = `${API_BASE}/auth/google/login`;
+
+      const badge = document.getElementById("status-badge");
+      const signedOut = document.getElementById("signed-out");
+      const signedIn = document.getElementById("signed-in");
+      const userSummary = document.getElementById("user-summary");
+      const reconnectBtn = document.getElementById("reconnect-btn");
+      const signOutBtn = document.getElementById("signout-btn");
+      const errorBox = document.getElementById("error-box");
+
+      let csrfToken = "";
+
+      function showError(msg) {
+        errorBox.textContent = msg;
+        errorBox.classList.remove("hidden");
+      }
+
+      async function loadState() {
+        try {
+          const res = await fetch(`${API_BASE}/me`, { credentials: "include" });
+          if (res.status === 401) {
+            badge.textContent = "Not signed in";
+            badge.className = "badge";
+            signedOut.classList.remove("hidden");
+            signedIn.classList.add("hidden");
+            return;
+          }
+          if (!res.ok) {
+            throw new Error(`Unexpected response: ${res.status}`);
+          }
+          const user = await res.json();
+          csrfToken = user.csrf_token || "";
+          userSummary.textContent = `Signed in as ${user.display_name || user.email} (${user.email})`;
+          signedOut.classList.add("hidden");
+          signedIn.classList.remove("hidden");
+          if (user.needs_reconnect) {
+            badge.textContent = "Reconnect required";
+            badge.className = "badge warn";
+            reconnectBtn.classList.remove("hidden");
+          } else {
+            badge.textContent = "Connected";
+            badge.className = "badge";
+            reconnectBtn.classList.add("hidden");
+          }
+        } catch (err) {
+          badge.textContent = "API unreachable";
+          badge.className = "badge danger";
+          signedOut.classList.remove("hidden");
+          showError(`Could not reach API: ${err.message}`);
+        }
+      }
+
+      signOutBtn.addEventListener("click", async () => {
+        try {
+          const res = await fetch(`${API_BASE}/auth/logout`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "X-CSRF-Token": csrfToken },
+          });
+          if (!res.ok) {
+            throw new Error(`Sign out failed (${res.status})`);
+          }
+          csrfToken = "";
+          await loadState();
+        } catch (err) {
+          showError(err.message);
+        }
+      });
+
+      loadState();
+    </script>
+  </body>
+</html>
