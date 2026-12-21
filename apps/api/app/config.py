@@ -42,6 +42,8 @@ class Settings(BaseSettings):
     oauth_flow_ttl_minutes: int = Field(default=10, ge=1, le=30)
 
     writes_disabled: bool = False
+    rate_limit_per_minute: int = Field(default=60, ge=1, le=10_000)
+    max_request_bytes: int = Field(default=64 * 1024, ge=64, le=10 * 1024 * 1024)
 
     @property
     def is_secure_cookies(self) -> bool:
