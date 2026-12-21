@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Moon, ShieldCheck, ShieldOff, Sun } from "lucide-react";
+import { useAuth } from "./AuthProvider";
 
 const NAV_ITEMS = [
   { href: "/workspace", label: "Workspace" },
@@ -19,6 +20,7 @@ export function AppShell({
   killSwitchOn?: boolean;
 }) {
   const pathname = usePathname();
+  const auth = useAuth();
   const [theme, setTheme] = useState<"dark" | "light">("dark");
 
   useEffect(() => {
@@ -67,6 +69,14 @@ export function AppShell({
           </nav>
 
           <div className="flex items-center gap-2">
+            {auth.connected && auth.email && (
+              <span
+                title={auth.email}
+                className="hidden items-center gap-1.5 rounded-full border border-[var(--safe)] px-2.5 py-1 font-mono text-xs text-[var(--safe)] sm:inline-flex"
+              >
+                {auth.email}
+              </span>
+            )}
             {killSwitchOn ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-[var(--blocked)] px-2.5 py-1 text-xs font-semibold text-[var(--blocked)]">
                 <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />

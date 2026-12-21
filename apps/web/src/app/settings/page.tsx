@@ -3,10 +3,12 @@
 import { useState } from "react";
 import { ShieldOff } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthProvider";
 import { useDemo } from "@/components/DemoProvider";
 
 export default function SettingsPage() {
   const { settings, updateSettings, resetDemo } = useDemo();
+  const auth = useAuth();
   const [domainsInput, setDomainsInput] = useState(settings.allowedDomains.join(", "));
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -31,7 +33,9 @@ export default function SettingsPage() {
       <div className="mt-6 grid gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5">
           <h2 className="text-base font-semibold text-[var(--text)]">Connected Google account</h2>
-          <p className="mt-2 font-mono text-sm text-[var(--text)]">{settings.connectedEmail}</p>
+          <p className="mt-2 font-mono text-sm text-[var(--text)]">
+            {auth.connected && auth.email ? auth.email : "Not connected (using demo mode)"}
+          </p>
           <p className="mt-1 text-xs text-[var(--text-muted)]">
             In OAuth Testing mode, refresh tokens expire after about 7 days. Use Reconnect Google
             whenever prompted.
@@ -41,8 +45,17 @@ export default function SettingsPage() {
               href="/api/auth/google/login"
               className="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-semibold text-[var(--accent-contrast)] hover:opacity-90"
             >
-              Reconnect Google
+              {auth.connected ? "Reconnect Google" : "Connect Google"}
             </a>
+            {auth.connected && (
+              <button
+                type="button"
+                onClick={() => void auth.signOut()}
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)] px-4 py-2 text-xs font-semibold text-[var(--text)]"
+              >
+                Sign out
+              </button>
+            )}
             <button
               type="button"
               onClick={resetDemo}

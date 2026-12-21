@@ -1,6 +1,6 @@
-import Link from "next/link";
-import { ArrowRight, Lock, ShieldCheck, Sparkles } from "lucide-react";
+import { Lock, ShieldCheck, Sparkles } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { LandingAuthActions } from "@/components/LandingAuthActions";
 
 export default function LandingPage() {
   return (
@@ -20,21 +20,7 @@ export default function LandingPage() {
             model never holds a write tool — nothing is sent, edited, or booked until you approve
             the exact hashed arguments.
           </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link
-              href="/workspace"
-              className="inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-semibold text-[var(--accent-contrast)] hover:opacity-90"
-            >
-              Try demo
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <a
-              href="/api/auth/google/login"
-              className="inline-flex items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 text-sm font-semibold text-[var(--text)] hover:bg-[var(--surface-elevated)]"
-            >
-              Connect Google
-            </a>
-          </div>
+          <LandingAuthActions />
           <p className="mt-4 text-xs text-[var(--text-muted)]">
             Demo mode uses fake local data — try approve, edit, reject, and kill switch with zero
             Gmail access.
