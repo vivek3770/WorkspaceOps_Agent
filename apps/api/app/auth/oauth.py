@@ -112,10 +112,33 @@ class GoogleOAuthClient(ABC):
 class RealGoogleOAuthClient(GoogleOAuthClient):
     """Production Google OAuth client using httpx and google-auth verification."""
 
-    def __init__(self, *, client_id: str, client_secret: str, timeout_seconds: float = 15.0):
+    def __init__(
+        self,
+        *,
+        client_id: str,
+        client_secret: str,
+        timeout_seconds: float = 15.0,
+        http_client: httpx.Client | None = None,
+    ):
         self._client_id = client_id
         self._client_secret = client_secret
         self._timeout = timeout_seconds
+        self._client = http_client
+
+    def _post_token(self, payload: dict[str, str]) -> httpx.Response:
+        if self._client is not None:
+            return self._client.post(
+                GOOGLE_TOKEN_ENDPOINT,
+                data=payload,
+                headers={"Accept": "application/json"},
+                timeout=self._timeout,
+            )
+        return httpx.post(
+            GOOGLE_TOKEN_ENDPOINT,
+            data=payload,
+            headers={"Accept": "application/json"},
+            timeout=self._timeout,
+        )
 
     def exchange_code(
         self,
@@ -133,12 +156,7 @@ class RealGoogleOAuthClient(GoogleOAuthClient):
             "code_verifier": code_verifier,
         }
         try:
-            response = httpx.post(
-                GOOGLE_TOKEN_ENDPOINT,
-                data=payload,
-                headers={"Accept": "application/json"},
-                timeout=self._timeout,
-            )
+            response = self._post_token(payload)
         except httpx.HTTPError as exc:
             raise OAuthExchangeError("Could not reach Google token endpoint") from exc
 
@@ -157,6 +175,43 @@ class RealGoogleOAuthClient(GoogleOAuthClient):
             expires_in=int(body.get("expires_in", 3600)),
             scope=str(body.get("scope", "")),
             id_token=str(id_token),
+        )
+
+    def refresh_access_token(self, refresh_token: str) -> OAuthTokenResult:
+        """Refresh an expired access token; raises a reconnect error on invalid_grant."""
+        payload = {
+            "client_id": self._client_id,
+            "client_secret": self._client_secret,
+            "refresh_token": refresh_token,
+            "grant_type": "refresh_token",
+        }
+        try:
+            response = self._post_token(payload)
+        except httpx.HTTPError as exc:
+            raise OAuthExchangeError("Could not reach Google token endpoint") from exc
+
+        if response.status_code != 200:
+            try:
+                err_code = response.json().get("error", "")
+            except ValueError:
+                err_code = ""
+            if err_code == "invalid_grant":
+                raise OAuthExchangeError(
+                    "Refresh token expired or revoked; please reconnect Google"
+                )
+            raise OAuthExchangeError(f"Google token refresh failed with {response.status_code}")
+
+        body = response.json()
+        access_token = body.get("access_token")
+        if not access_token:
+            raise OAuthExchangeError("Google refresh response missed access_token")
+
+        return OAuthTokenResult(
+            access_token=str(access_token),
+            refresh_token=refresh_token,
+            expires_in=int(body.get("expires_in", 3600)),
+            scope=str(body.get("scope", "")),
+            id_token=str(body.get("id_token", "")),
         )
 
     def verify_id_token(self, id_token: str) -> VerifiedGoogleUser:

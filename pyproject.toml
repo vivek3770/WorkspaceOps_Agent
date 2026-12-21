@@ -36,8 +36,8 @@ extend-exclude = [".venv", "apps/web/node_modules"]
 select = ["E", "F", "I", "B", "UP", "S", "SIM"]
 
 [tool.ruff.lint.per-file-ignores]
-# pytest relies on assert statements (S101) and invokes local tools like gitleaks (S603).
-"apps/api/tests/**/*.py" = ["S101", "S603"]
+# Tests use assert (S101), local tools like gitleaks (S603), and synthetic dummy tokens (S105/S106).
+"apps/api/tests/**/*.py" = ["S101", "S105", "S106", "S603"]
 
 [tool.ruff.format]
 quote-style = "double"
