@@ -4,12 +4,15 @@ import { useState } from "react";
 import { CheckCircle2, Clock, Send, ShieldAlert } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { ApprovalCard } from "@/components/ApprovalCard";
+import { useAuth } from "@/components/AuthProvider";
 import { useDemo } from "@/components/DemoProvider";
+import { LiveWorkspacePanel } from "@/components/LiveWorkspacePanel";
 import { EXAMPLE_PROMPTS } from "@/lib/demo-data";
 
 type MobileTab = "chat" | "timeline" | "approvals";
 
 export default function WorkspacePage() {
+  const auth = useAuth();
   const {
     messages,
     timeline,
@@ -22,6 +25,9 @@ export default function WorkspacePage() {
   } = useDemo();
   const [promptInput, setPromptInput] = useState("");
   const [activeTab, setActiveTab] = useState<MobileTab>("approvals");
+  const liveAvailable = auth.connected && auth.llmMode === "live";
+  const [mode, setMode] = useState<"demo" | "live">("demo");
+  const activeMode = liveAvailable ? mode : "demo";
 
   const pendingCount = proposals.filter((p) => p.status === "pending").length;
 
@@ -39,11 +45,43 @@ export default function WorkspacePage() {
         <div>
           <h1 className="text-2xl font-bold text-[var(--text)]">Mission Control</h1>
           <p className="text-sm text-[var(--text-muted)]">
-            Demo workspace · {pendingCount} proposal{pendingCount === 1 ? "" : "s"} waiting for
-            approval
+            {activeMode === "live"
+              ? `Live Gemini mode (${auth.llmModel}) · connected to ${auth.email}`
+              : `Demo workspace · ${pendingCount} proposal${pendingCount === 1 ? "" : "s"} waiting for approval`}
           </p>
         </div>
+        {liveAvailable && (
+          <div className="flex gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1">
+            <button
+              type="button"
+              onClick={() => setMode("live")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                activeMode === "live"
+                  ? "bg-[var(--safe)] text-[var(--safe-contrast)]"
+                  : "text-[var(--text-muted)]"
+              }`}
+            >
+              Live Gemini
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode("demo")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${
+                activeMode === "demo"
+                  ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
+                  : "text-[var(--text-muted)]"
+              }`}
+            >
+              Demo
+            </button>
+          </div>
+        )}
       </div>
+
+      {activeMode === "live" ? (
+        <LiveWorkspacePanel />
+      ) : (
+        <>
 
       {/* Mobile / tablet tab switcher (shown below lg) */}
       <div
@@ -75,16 +113,16 @@ export default function WorkspacePage() {
         ))}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-12">
+      <div className="grid items-start gap-4 lg:grid-cols-12">
         {/* Left: Chat */}
         <section
           aria-label="Chat"
-          className={`flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:col-span-4 lg:flex ${
+          className={`flex flex-col rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:sticky lg:top-4 lg:col-span-4 lg:flex lg:h-[calc(100vh-9.5rem)] ${
             activeTab === "chat" ? "flex" : "hidden"
           }`}
         >
-          <h2 className="text-sm font-semibold text-[var(--text)]">Request</h2>
-          <div className="mt-3 flex-1 space-y-3">
+          <h2 className="shrink-0 text-sm font-semibold text-[var(--text)]">Request</h2>
+          <div className="mt-3 flex-1 space-y-3 overflow-y-auto pr-1">
             {messages.map((msg) => (
               <div
                 key={msg.id}
@@ -142,7 +180,7 @@ export default function WorkspacePage() {
         {/* Middle: Live action timeline */}
         <section
           aria-label="Action timeline"
-          className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:col-span-3 lg:block ${
+          className={`rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 lg:sticky lg:top-4 lg:col-span-3 lg:block lg:max-h-[calc(100vh-9.5rem)] lg:overflow-y-auto ${
             activeTab === "timeline" ? "block" : "hidden"
           }`}
         >
@@ -186,11 +224,11 @@ export default function WorkspacePage() {
         {/* Right: Approval queue */}
         <section
           aria-label="Approval queue"
-          className={`space-y-3 lg:col-span-5 lg:block ${
+          className={`space-y-4 lg:col-span-5 lg:block ${
             activeTab === "approvals" ? "block" : "hidden"
           }`}
         >
-          <h2 className="text-sm font-semibold text-[var(--text)]">Approval queue</h2>
+          <h2 className="pb-1 text-sm font-semibold text-[var(--text)]">Approval queue</h2>
           {proposals.map((proposal) => (
             <ApprovalCard
               key={proposal.id}
@@ -203,6 +241,8 @@ export default function WorkspacePage() {
           ))}
         </section>
       </div>
+        </>
+      )}
     </AppShell>
   );
 }

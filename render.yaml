@@ -30,3 +30,15 @@ services:
         sync: false
       - key: WRITES_DISABLED
         value: "false"
+      - key: LLM_PROVIDER
+        value: fake
+      - key: LLM_MODEL
+        value: gemini-2.5-flash-lite
+      - key: LLM_API_KEY
+        sync: false
+      - key: POLICY_ALLOWED_DOMAINS
+        sync: false
+      - key: POLICY_MAX_RECIPIENTS
+        value: "5"
+      - key: POLICY_DAILY_SEND_CAP
+        value: "10"

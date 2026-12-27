@@ -45,6 +45,23 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = Field(default=60, ge=1, le=10_000)
     max_request_bytes: int = Field(default=64 * 1024, ge=64, le=10 * 1024 * 1024)
 
+    # LLM settings (set LLM_PROVIDER=gemini + LLM_API_KEY in env / Render).
+    llm_provider: Literal["fake", "placeholder", "gemini"] = "fake"
+    llm_api_key: str = ""
+    llm_model: str = "gemini-2.5-flash-lite"
+
+    # Safety policy settings (comma-separated domains; blank = allow any valid email).
+    policy_allowed_domains: str = ""
+    policy_max_recipients: int = Field(default=5, ge=1, le=20)
+    policy_daily_send_cap: int = Field(default=10, ge=1, le=500)
+
+    @property
+    def allowed_recipient_domains(self) -> tuple[str, ...]:
+        """Return parsed lowercase domain allowlist tuple."""
+        if not self.policy_allowed_domains.strip():
+            return ()
+        return tuple(d.strip().lower() for d in self.policy_allowed_domains.split(",") if d.strip())
+
     @property
     def is_secure_cookies(self) -> bool:
         """Require HTTPS-only cookies outside local development."""

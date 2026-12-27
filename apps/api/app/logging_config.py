@@ -32,9 +32,10 @@ _SENSITIVE_EXTRA_KEYS = frozenset(
 )
 
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
-    # Google OAuth access & refresh token shapes.
+    # Google OAuth access/refresh tokens and Gemini/Google API keys.
     re.compile(r"ya29\.[A-Za-z0-9\-._~+/=]+"),
     re.compile(r"1//[A-Za-z0-9\-._~+/=]+"),
+    re.compile(r"AIza[A-Za-z0-9\-_]{20,}"),
     # Bearer headers and cookie values.
     re.compile(r"(?i)(authorization\s*:\s*bearer\s+)\S+"),
     re.compile(r"(?i)(bearer\s+)\S+"),

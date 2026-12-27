@@ -227,17 +227,24 @@ def google_callback(
 
 @router.get("/status")
 def auth_status(
+    request: Request,
     user: User = Depends(get_current_user),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> dict[str, Any]:
-    """Return connection and reconnect status without ever exposing tokens."""
+    """Return connection, reconnect, and LLM mode status without ever exposing tokens."""
     token_row = db.query(OAuthToken).filter_by(user_id=user.id).first()
+    llm_mode = getattr(request.app.state, "llm_mode", "demo")
+    llm_model = (
+        request.app.state.settings.llm_model if llm_mode == "live" else "scripted-fake-model"
+    )
     if token_row is None:
         return {
             "connected": False,
             "needs_reconnect": True,
             "token_expires_at": None,
             "scopes": [],
+            "llm_mode": llm_mode,
+            "llm_model": llm_model,
         }
 
     return {
@@ -245,6 +252,8 @@ def auth_status(
         "needs_reconnect": bool(token_row.needs_reconnect),
         "token_expires_at": ensure_utc(token_row.expires_at).isoformat(),
         "scopes": token_row.scopes.split() if token_row.scopes else [],
+        "llm_mode": llm_mode,
+        "llm_model": llm_model,
     }
 
 

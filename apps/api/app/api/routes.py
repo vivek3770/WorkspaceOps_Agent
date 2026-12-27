@@ -41,12 +41,17 @@ def health(request: Request) -> JSONResponse:
 
 @router.get("/me", tags=["auth"])
 def me(
+    request: Request,
     user: User = Depends(get_current_user),  # noqa: B008
     session: UserSession = Depends(get_current_session),  # noqa: B008
     db: Session = Depends(get_db),  # noqa: B008
 ) -> dict[str, Any]:
-    """Return the signed-in user's profile, CSRF token, and reconnect flag."""
+    """Return the signed-in user's profile, CSRF token, reconnect flag, and LLM mode."""
     token_row = db.query(OAuthToken).filter_by(user_id=user.id).first()
+    llm_mode = getattr(request.app.state, "llm_mode", "demo")
+    llm_model = (
+        request.app.state.settings.llm_model if llm_mode == "live" else "scripted-fake-model"
+    )
     return {
         "id": user.id,
         "email": user.email,
@@ -54,6 +59,8 @@ def me(
         "avatar_url": user.avatar_url,
         "csrf_token": session.csrf_token,
         "needs_reconnect": True if token_row is None else bool(token_row.needs_reconnect),
+        "llm_mode": llm_mode,
+        "llm_model": llm_model,
     }
 
 

@@ -9,6 +9,8 @@ export interface AuthState {
   displayName: string | null;
   needsReconnect: boolean;
   csrfToken: string | null;
+  llmMode: "live" | "demo";
+  llmModel: string | null;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -20,6 +22,8 @@ const AuthContext = createContext<AuthState>({
   displayName: null,
   needsReconnect: false,
   csrfToken: null,
+  llmMode: "demo",
+  llmModel: null,
   signOut: async () => {},
   refresh: async () => {},
 });
@@ -31,6 +35,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [needsReconnect, setNeedsReconnect] = useState(false);
   const [csrfToken, setCsrfToken] = useState<string | null>(null);
+  const [llmMode, setLlmMode] = useState<"live" | "demo">("demo");
+  const [llmModel, setLlmModel] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     try {
@@ -41,6 +47,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setDisplayName(null);
         setNeedsReconnect(false);
         setCsrfToken(null);
+        setLlmMode("demo");
+        setLlmModel(null);
         return;
       }
       const data = (await res.json()) as {
@@ -48,12 +56,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         display_name?: string;
         needs_reconnect?: boolean;
         csrf_token?: string;
+        llm_mode?: "live" | "demo";
+        llm_model?: string;
       };
       setConnected(Boolean(data.email));
       setEmail(data.email ?? null);
       setDisplayName(data.display_name ?? null);
       setNeedsReconnect(Boolean(data.needs_reconnect));
       setCsrfToken(data.csrf_token ?? null);
+      setLlmMode(data.llm_mode === "live" ? "live" : "demo");
+      setLlmModel(data.llm_model ?? null);
     } catch {
       // Keep demo mode usable when API is unreachable (e.g., local offline preview).
       setConnected(false);
@@ -91,6 +103,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         displayName,
         needsReconnect,
         csrfToken,
+        llmMode,
+        llmModel,
         signOut,
         refresh,
       }}

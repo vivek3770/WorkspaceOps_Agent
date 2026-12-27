@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from apps.api.app.agent.gemini_model import GeminiAgentModel
 from apps.api.app.agent.model import AgentModel, ScriptedFakeModel
 from apps.api.app.api.auth_routes import router as auth_router
 from apps.api.app.api.middleware import (
@@ -27,6 +28,15 @@ from apps.api.app.logging_config import configure_logging
 from apps.api.app.safety.policy import PolicyConfig
 
 
+def _build_default_model(settings: Settings) -> AgentModel:
+    if settings.llm_provider == "gemini" and settings.llm_api_key:
+        return GeminiAgentModel(
+            api_key=settings.llm_api_key,
+            model_name=settings.llm_model,
+        )
+    return ScriptedFakeModel([])
+
+
 def create_app(
     *,
     settings: Settings | None = None,
@@ -43,7 +53,7 @@ def create_app(
 
     app = FastAPI(
         title="Workspace Ops Agent API",
-        version="0.2.0",
+        version="0.3.0",
         docs_url="/docs" if runtime_settings.app_env != "production" else None,
         redoc_url=None,
     )
@@ -56,12 +66,23 @@ def create_app(
         client_id=runtime_settings.google_client_id,
         client_secret=runtime_settings.google_client_secret,
     )
-    # Defaults to deterministic fakes so demo mode & local runs never touch real Google data.
-    app.state.agent_model = agent_model or ScriptedFakeModel([])
+    resolved_model = agent_model or _build_default_model(runtime_settings)
+    app.state.agent_model = resolved_model
+    app.state.llm_mode = "live" if isinstance(resolved_model, GeminiAgentModel) else "demo"
+    # Use each user's real decrypted Google tokens ONLY when running live Gemini without
+    # explicitly injected fake connectors (so tests never touch real Google APIs).
+    connectors_injected = any(
+        c is not None for c in (sheets_connector, gmail_connector, calendar_connector)
+    )
+    app.state.use_user_google_connectors = app.state.llm_mode == "live" and not connectors_injected
     app.state.sheets_connector = sheets_connector or FakeSheetsConnector()
     app.state.gmail_connector = gmail_connector or FakeGmailConnector()
     app.state.calendar_connector = calendar_connector or FakeCalendarConnector()
-    app.state.policy_config = policy_config or PolicyConfig()
+    app.state.policy_config = policy_config or PolicyConfig(
+        allowed_domains=runtime_settings.allowed_recipient_domains,
+        max_recipients=runtime_settings.policy_max_recipients,
+        daily_send_cap=runtime_settings.policy_daily_send_cap,
+    )
     app.state.rate_limiter = SlidingWindowRateLimiter(
         max_requests=runtime_settings.rate_limit_per_minute
     )

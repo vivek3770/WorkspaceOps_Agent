@@ -13,7 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from apps.api.app.agent.graph import AgentDeps, build_agent_graph
+from apps.api.app.auth.connector_factory import build_user_connectors
+from apps.api.app.auth.crypto import TokenCipher
 from apps.api.app.auth.dependencies import ensure_utc, get_current_user, get_db, require_csrf
+from apps.api.app.auth.oauth import OAuthExchangeError
+from apps.api.app.connectors.base import CalendarConnector, GmailConnector, SheetsConnector
 from apps.api.app.db.models import Proposal, Run, RunEvent, User, UserSession
 from apps.api.app.safety.approvals import (
     ApprovalError,
@@ -86,6 +90,33 @@ def _format_sse(event: RunEvent) -> str:
     return f"id: {event.id}\nevent: {event.event_type}\ndata: {event.payload_json}\n\n"
 
 
+def _resolve_connectors(
+    request: Request,
+    db: Session,
+    *,
+    user_id: str,
+) -> tuple[SheetsConnector, GmailConnector, CalendarConnector]:
+    if not getattr(request.app.state, "use_user_google_connectors", False):
+        return (
+            request.app.state.sheets_connector,
+            request.app.state.gmail_connector,
+            request.app.state.calendar_connector,
+        )
+    try:
+        cipher = TokenCipher(request.app.state.settings.token_encryption_key)
+        return build_user_connectors(
+            db,
+            user_id=user_id,
+            cipher=cipher,
+            oauth_client=request.app.state.oauth_client,
+        )
+    except (OAuthExchangeError, ValueError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+
+
 @router.post("/runs", status_code=status.HTTP_201_CREATED)
 def create_run(
     body: CreateRunRequest,
@@ -114,11 +145,12 @@ def create_run(
     )
     db.commit()
 
+    sheets, gmail, calendar = _resolve_connectors(request, db, user_id=user_id)
     deps = AgentDeps(
         model=request.app.state.agent_model,
-        sheets=request.app.state.sheets_connector,
-        gmail=request.app.state.gmail_connector,
-        calendar=request.app.state.calendar_connector,
+        sheets=sheets,
+        gmail=gmail,
+        calendar=calendar,
     )
     graph = build_agent_graph(deps, checkpointer=MemorySaver())
     config = {"configurable": {"thread_id": run.id}}
@@ -304,10 +336,11 @@ def approve_and_execute_proposal(
     except ApprovalError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
 
+    sheets, gmail, calendar = _resolve_connectors(request, db, user_id=user_id)
     executor = SafeExecutor(
-        gmail=request.app.state.gmail_connector,
-        sheets=request.app.state.sheets_connector,
-        calendar=request.app.state.calendar_connector,
+        gmail=gmail,
+        sheets=sheets,
+        calendar=calendar,
         policy=request.app.state.policy_config,
         writes_disabled=request.app.state.settings.writes_disabled,
     )
