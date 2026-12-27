@@ -211,3 +211,31 @@ def test_connector_factory_marks_needs_reconnect_on_invalid_grant(tmp_path: Path
 
         row = db.query(OAuthToken).filter_by(user_id=user.id).one()
         assert row.needs_reconnect is True
+
+
+def test_gemini_adapter_redacts_api_key_in_error_message() -> None:
+    fake_key = "".join(["AIza", "SySecretKeyThatMustNotLeak12345678"])
+
+    class _FailingBound:
+        def invoke(self, _messages: list[Any]) -> Any:
+            raise RuntimeError(f"403 invalid key={fake_key}")
+
+    class _FailingChat:
+        def bind_tools(self, _tools: list[Any]) -> _FailingBound:
+            return _FailingBound()
+
+    model = GeminiAgentModel(
+        api_key=fake_key,
+        model_name="gemini-2.5-flash-lite",
+        chat_model=_FailingChat(),
+    )
+    with pytest.raises(RuntimeError) as exc_info:
+        model.plan(
+            system_prompt="Rules",
+            user_request="Hi",
+            observations=[],
+            clarifications=[],
+            tools=build_agent_tools(),
+        )
+    assert fake_key not in str(exc_info.value)
+    assert "[REDACTED]" in str(exc_info.value)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections import deque
@@ -11,6 +12,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.responses import Response
+
+logger = logging.getLogger(__name__)
 
 
 def error_response(status_code: int, code: str, message: str) -> JSONResponse:
@@ -113,7 +116,8 @@ def register_error_handlers(app: FastAPI) -> None:
         )
 
     @app.exception_handler(Exception)
-    async def _unhandled_exc_handler(_request: Request, _exc: Exception) -> JSONResponse:
+    async def _unhandled_exc_handler(_request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled API error: %s", type(exc).__name__)
         return error_response(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
             "internal_error",

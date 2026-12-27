@@ -9,6 +9,11 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.tools import StructuredTool
 
 from apps.api.app.agent.model import AgentModel, ModelTurn, ToolCallRequest
+from apps.api.app.logging_config import redact_text
+
+
+class GeminiModelError(RuntimeError):
+    """Raised when calling Gemini fails; message is always secret-redacted."""
 
 
 def _extract_text(content: Any) -> str:
@@ -44,7 +49,7 @@ class GeminiAgentModel(AgentModel):
         self,
         *,
         api_key: str,
-        model_name: str = "gemini-2.5-flash-lite",
+        model_name: str = "gemini-3.5-flash-lite",
         temperature: float = 0.0,
         chat_model: Any | None = None,
     ) -> None:
@@ -90,7 +95,13 @@ class GeminiAgentModel(AgentModel):
             HumanMessage(content="\n\n".join(context_parts)),
         ]
         bound = self._chat_model.bind_tools(tools)
-        response = bound.invoke(messages)
+        try:
+            response = bound.invoke(messages)
+        except Exception as exc:
+            safe_msg = redact_text(str(exc))[:300]
+            raise GeminiModelError(
+                f"Gemini call failed ({self.model_name}, {type(exc).__name__}): {safe_msg}"
+            ) from exc
 
         raw_calls = getattr(response, "tool_calls", None) or []
         tool_calls: list[ToolCallRequest] = []

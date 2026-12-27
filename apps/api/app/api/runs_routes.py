@@ -12,6 +12,7 @@ from langgraph.checkpoint.memory import MemorySaver
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from apps.api.app.agent.gemini_model import GeminiModelError
 from apps.api.app.agent.graph import AgentDeps, build_agent_graph
 from apps.api.app.auth.connector_factory import build_user_connectors
 from apps.api.app.auth.crypto import TokenCipher
@@ -154,7 +155,23 @@ def create_run(
     )
     graph = build_agent_graph(deps, checkpointer=MemorySaver())
     config = {"configurable": {"thread_id": run.id}}
-    state = graph.invoke({"user_request": body.user_request}, config)
+    try:
+        state = graph.invoke({"user_request": body.user_request}, config)
+    except GeminiModelError as exc:
+        run.status = "error"
+        run.final_report = str(exc)
+        _append_run_event(
+            db,
+            run_id=run.id,
+            user_id=user_id,
+            event_type="run.error",
+            payload={"run_id": run.id, "status": "error", "final_report": str(exc)},
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(exc),
+        ) from exc
 
     external_sources = [
         json.dumps(obs.get("result", {}), default=str)

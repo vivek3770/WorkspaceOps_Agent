@@ -48,7 +48,7 @@ class Settings(BaseSettings):
     # LLM settings (set LLM_PROVIDER=gemini + LLM_API_KEY in env / Render).
     llm_provider: Literal["fake", "placeholder", "gemini"] = "fake"
     llm_api_key: str = ""
-    llm_model: str = "gemini-2.5-flash-lite"
+    llm_model: str = "gemini-3.5-flash-lite"
 
     # Safety policy settings (comma-separated domains; blank = allow any valid email).
     policy_allowed_domains: str = ""

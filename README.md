@@ -101,7 +101,7 @@ Open http://localhost:3000 and click **Try demo**.
 
 ## Honest Limitations (Prototype Scope)
 
-- **Live Gemini adapter + offline scripted mode:** Set `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-2.5-flash-lite`, and `LLM_API_KEY` (Google AI Studio free tier) to run live against your connected test Google account via `Live Gemini` mode on `/workspace`. The 25/25 offline eval suite and zero-login demo mode continue to use deterministic `ScriptedFakeModel` (and fake connectors in tests).
+- **Live Gemini adapter + offline scripted mode:** Verified live with `gemini-3.5-flash-lite` (Google AI Studio free tier: 15 RPM / 250K TPM / 500 RPD) reading real test Gmail and proposing hash-bound drafts for approval. Set `LLM_PROVIDER=gemini`, `LLM_MODEL=gemini-3.5-flash-lite`, and `LLM_API_KEY` to enable `Live Gemini` mode on `/workspace`. The 25/25 offline eval suite and zero-login demo mode continue to use deterministic `ScriptedFakeModel` (and fake connectors in tests).
 - **No live adversarial LLM red-team run yet:** Phase 4's 39 red-team cases prove every **code gate** blocks bad actions even if a model fell for an injection; live adversarial testing with Gemini prompts remains future hardening work.
 - **`gmail.compose` can send at the Google API level:** Even without `gmail.send`, Google's `gmail.compose` scope authorizes `users.messages.send` and `users.drafts.send`. Unapproved sends are blocked by our application's approval gate and executor (documented in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)).
 - **OAuth Testing mode:** Refresh tokens expire after about 7 days, so users use **Reconnect Google**. Public launch with Gmail scopes requires Google OAuth verification (CASA assessment).
